@@ -17,3 +17,7 @@ build/
 .ruff_cache/
 .venv/
 venv/
+data/memory/*
+!data/memory/.gitkeep
+data/workspace/*
+!data/workspace/.gitkeep

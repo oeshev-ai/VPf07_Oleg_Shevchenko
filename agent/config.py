@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 
@@ -15,6 +15,9 @@ DEFAULT_WORKSPACE_DIR = "workspace"
 DEFAULT_MAX_TOOL_ITERATIONS = 8
 DEFAULT_CONTEXT_MAX_MESSAGES = 40
 DEFAULT_LOG_LEVEL = "INFO"
+DEFAULT_MEMORY_DIR = "data/memory"
+DEFAULT_WORKSPACE_ROOT = "data/workspace"
+DEFAULT_MAX_CONCURRENT_RUNS = 4
 
 
 class ConfigError(ValueError):
@@ -33,6 +36,11 @@ class Settings:
     max_tool_iterations: int
     context_max_messages: int
     log_level: str
+    bot_token: str = ""
+    memory_dir: str = DEFAULT_MEMORY_DIR
+    workspace_root: str = DEFAULT_WORKSPACE_ROOT
+    allowed_user_ids: frozenset[int] = field(default_factory=frozenset)
+    max_concurrent_runs: int = DEFAULT_MAX_CONCURRENT_RUNS
 
 
 def _require_int(name: str, raw: str, default: int) -> int:
@@ -44,6 +52,23 @@ def _require_int(name: str, raw: str, default: int) -> int:
     if parsed < 1:
         raise ConfigError(f"{name} должен быть >= 1, получено: {parsed}")
     return parsed
+
+
+def parse_allowed_user_ids(raw: str) -> frozenset[int]:
+    """Разобрать ALLOWED_USER_IDS: пусто = все, иначе список id через запятую."""
+    text = (raw or "").strip()
+    if not text:
+        return frozenset()
+    ids: list[int] = []
+    for part in text.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        try:
+            ids.append(int(token))
+        except ValueError as exc:
+            raise ConfigError(f"ALLOWED_USER_IDS содержит невалидное значение: {token!r}") from exc
+    return frozenset(ids)
 
 
 def setup_logging(level_name: str) -> None:
@@ -89,6 +114,17 @@ def load_settings(*, dotenv_path: str | None = None) -> Settings:
             DEFAULT_CONTEXT_MAX_MESSAGES,
         ),
         log_level=log_level,
+        bot_token=os.getenv("BOT_TOKEN", "").strip(),
+        memory_dir=os.getenv("MEMORY_DIR", DEFAULT_MEMORY_DIR).strip() or DEFAULT_MEMORY_DIR,
+        workspace_root=(
+            os.getenv("WORKSPACE_ROOT", DEFAULT_WORKSPACE_ROOT).strip() or DEFAULT_WORKSPACE_ROOT
+        ),
+        allowed_user_ids=parse_allowed_user_ids(os.getenv("ALLOWED_USER_IDS", "")),
+        max_concurrent_runs=_require_int(
+            "MAX_CONCURRENT_RUNS",
+            os.getenv("MAX_CONCURRENT_RUNS", ""),
+            DEFAULT_MAX_CONCURRENT_RUNS,
+        ),
     )
     setup_logging(settings.log_level)
     return settings

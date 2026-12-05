@@ -15,6 +15,8 @@ dependencies = [
     "qrcode[pil]>=8",
     "python-dotenv>=1.0",
     "rich>=13",
+    "aiogram>=3.15,<4",
+    "markdown-it-py>=3",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +32,7 @@ dev = [
 agent = "agent.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["agent*"]
+include = ["agent*", "bot*"]
 
 [tool.ruff]
 line-length = 100
@@ -44,7 +46,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["agent"]
+source = ["agent", "bot"]
 branch = true
 
 [tool.coverage.report]
