@@ -6,7 +6,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from agent.core import Agent
+from agent.core import Agent, _message_to_dict
 from agent.memory import MemoryStore
 from tests.fakes import FakeClient, FakeMessage, FakeToolCall
 
@@ -61,6 +61,25 @@ def test_iteration_limit_forces_final(settings):
     assert any("Лимит вызовов" in str(m.get("content")) for m in stored if m["role"] == "user")
     calls = agent.client.chat.completions.calls
     assert calls[-1].get("tool_choice") == "none"
+
+
+def test_message_to_dict_without_model_dump():
+    class _Fn:
+        name = "x"
+        arguments = "{}"
+
+    class _Tc:
+        id = "1"
+        function = _Fn()
+
+    class _Msg:
+        role = "assistant"
+        content = None
+        tool_calls = [_Tc()]
+
+    dumped = _message_to_dict(_Msg())
+    assert dumped["role"] == "assistant"
+    assert dumped["tool_calls"][0].id == "1"
 
 
 def test_plain_answer_no_tools(settings):

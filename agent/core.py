@@ -36,7 +36,6 @@ class Agent:
         messages = self.memory.load()
         messages.append({"role": "user", "content": user_input})
 
-        reached_limit = True
         for _ in range(self.settings.max_tool_iterations):
             resp = chat_with_retry(
                 self.client,
@@ -48,7 +47,6 @@ class Agent:
             messages.append(_message_to_dict(msg))
             tool_calls = getattr(msg, "tool_calls", None) or []
             if not tool_calls:
-                reached_limit = False
                 break
             for tc in tool_calls:
                 name = tc.function.name
@@ -64,16 +62,15 @@ class Agent:
                     }
                 )
         else:
-            if reached_limit:
-                messages.append({"role": "user", "content": FINAL_ANSWER_HINT})
-                resp = chat_with_retry(
-                    self.client,
-                    self.settings.model_name,
-                    self.memory.messages_for_llm(messages),
-                    tools=TOOL_SCHEMAS,
-                    tool_choice="none",
-                )
-                messages.append(_message_to_dict(resp.choices[0].message))
+            messages.append({"role": "user", "content": FINAL_ANSWER_HINT})
+            resp = chat_with_retry(
+                self.client,
+                self.settings.model_name,
+                self.memory.messages_for_llm(messages),
+                tools=TOOL_SCHEMAS,
+                tool_choice="none",
+            )
+            messages.append(_message_to_dict(resp.choices[0].message))
 
         self.memory.save(messages)
         last = messages[-1]

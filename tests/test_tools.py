@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import httpx
+import pytest
 import respx
 
-from agent.tools import dispatch
+from agent.tools import HANDLERS, dispatch
 from agent.tools import files as files_mod
 from agent.tools.calculator import calculate
 from agent.tools.crypto import PRICE_URL, SEARCH_URL, get_crypto_price
 from agent.tools.fiat import get_fiat_rates
-from agent.tools.http import RETRY_PAUSE_SECONDS
+from agent.tools.http import RETRY_PAUSE_SECONDS, ToolHttpError, get_json
 from agent.tools.qr import generate_qr
 from agent.tools.weather import FORECAST_URL, GEOCODE_URL, get_weather, weather_code_description
 from agent.tools.web_search import web_search
@@ -192,3 +193,79 @@ def test_dispatch_unknown_and_bad_json():
     assert "невалидный JSON" in dispatch("calculate", "{")["error"]
     result = dispatch("calculate", '{"expression": "1+1"}')
     assert result["result"] == 2
+    assert "JSON-объектом" in dispatch("calculate", "[1]")["error"]
+    assert "некорректные аргументы" in dispatch("calculate", "{}")["error"]
+
+
+def test_dispatch_handler_exception(monkeypatch):
+    def _boom(**kwargs):
+        raise RuntimeError("fail-tool")
+
+    monkeypatch.setitem(HANDLERS, "boom", _boom)
+    assert dispatch("boom", "{}")["error"] == "fail-tool"
+
+
+def test_dispatch_non_dict_result(monkeypatch):
+    monkeypatch.setitem(HANDLERS, "weird", lambda **k: ["nope"])
+    assert "не объект" in dispatch("weird", "{}")["error"]
+
+
+def test_crypto_empty_list():
+    assert "пуст" in get_crypto_price([])["error"]
+
+
+@respx.mock
+def test_crypto_unknown_keeps_others():
+    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"coins": []}))
+    respx.get(PRICE_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={"bitcoin": {"usd": 1.0, "usd_24h_change": 0.0}},
+        )
+    )
+    result = get_crypto_price(["btc", "unknowncoinxyz"])
+    assert "bitcoin" in result["prices"]
+    assert "unknowncoinxyz" in result["errors"]
+
+
+def test_http_timeout(mocker):
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, *args, **kwargs):
+            raise httpx.TimeoutException("t")
+
+    mocker.patch("agent.tools.http.httpx.Client", return_value=_Client())
+    with pytest.raises(ToolHttpError, match="таймаут"):
+        get_json("https://example.test")
+
+
+def test_calculator_functions_and_pi():
+    assert abs(calculate("sin(0)")["result"]) < 1e-9
+    assert calculate("round(pi, 2)")["result"] == 3.14
+    assert "error" in calculate("True")
+
+
+def test_files_reject_bad_mode_and_size(tmp_path):
+    files_mod.set_workspace(tmp_path)
+    assert "mode" in files_mod.write_file("x.txt", "a", mode="x")["error"]  # type: ignore[arg-type]
+    huge = "a" * (files_mod.MAX_WRITE_BYTES + 1)
+    assert "лимит" in files_mod.write_file("x.txt", huge)["error"]
+
+
+@respx.mock
+def test_fiat_error_result():
+    respx.get("https://open.er-api.com/v6/latest/ZZZ").mock(
+        return_value=httpx.Response(200, json={"result": "error", "error-type": "unsupported-code"})
+    )
+    assert "error" in get_fiat_rates("ZZZ", ["EUR"])
+
+
+@respx.mock
+def test_weather_http_error():
+    respx.get(GEOCODE_URL).mock(return_value=httpx.Response(500, json={"error": "x"}))
+    assert "HTTP" in get_weather("Казань")["error"]

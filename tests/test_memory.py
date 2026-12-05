@@ -146,6 +146,16 @@ def test_storage_trim_keeps_system(tmp_path):
     assert loaded[1]["role"] == "user"
 
 
+def test_corrupt_non_object_root(tmp_path, caplog):
+    store = MemoryStore(_settings(tmp_path))
+    path = Path(store._path)  # noqa: SLF001
+    path.write_text("[]", encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        loaded = store.load()
+    assert path.with_suffix(path.suffix + ".bak").exists()
+    assert loaded[0]["role"] == "system"
+
+
 def test_reset_rewrites_file(tmp_path):
     store = MemoryStore(_settings(tmp_path))
     store.save(_tool_history())

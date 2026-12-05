@@ -109,6 +109,39 @@ def test_repl_keyboard_interrupt_then_eof(settings):
     assert run_repl(agent, memory, console=console, input_fn=_input) == 0
 
 
+def test_handle_unknown_and_bad_history_n(settings):
+    memory = MemoryStore(settings)
+    console, buf = _console()
+    handle_command("/nope", memory=memory, console=console, stdin=StringIO())
+    assert "Неизвестная команда" in buf.getvalue()
+    console, buf = _console()
+    handle_command("/history zz", memory=memory, console=console, stdin=StringIO())
+    assert "числом" in buf.getvalue()
+
+
+def test_oneshot_llm_error(settings):
+    from agent.llm import LLMAuthError
+
+    memory = MemoryStore(settings)
+    agent = Agent(settings, memory, FakeClient([]))
+
+    def _fail(*_a, **_k):
+        raise LLMAuthError("bad key")
+
+    agent.run = _fail  # type: ignore[method-assign]
+    console, buf = _console()
+    assert run_oneshot(agent, "q", console) == 1
+    assert "bad key" in buf.getvalue()
+
+
+def test_main_oneshot(monkeypatch, settings):
+    memory = MemoryStore(settings)
+    agent = Agent(settings, memory, FakeClient([FakeMessage(content="hi")]))
+    monkeypatch.setattr("agent.cli.load_settings", lambda: settings)
+    monkeypatch.setattr("agent.cli.build_agent", lambda _s: (agent, memory))
+    assert main(["привет"]) == 0
+
+
 def test_main_missing_key(monkeypatch):
     def _boom() -> None:
         raise ConfigError("Не задан OPENAI_API_KEY")

@@ -68,6 +68,13 @@ def test_authentication_error_no_retry():
     assert client.chat.completions.calls == 1
 
 
+def test_non_retryable_http_error():
+    client = _FakeClient([_status_error(400)])
+    with pytest.raises(LLMError, match="HTTP 400"):
+        chat_with_retry(client, "m", [])
+    assert client.chat.completions.calls == 1
+
+
 def test_exhausted_retries(mocker):
     mocker.patch("agent.llm.time.sleep")
     client = _FakeClient([_status_error(429), _status_error(429), _status_error(429)])
