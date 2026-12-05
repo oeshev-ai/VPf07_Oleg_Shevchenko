@@ -9,6 +9,7 @@ import sys
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramUnauthorizedError
 from aiogram.types import BotCommand
 
 from agent.config import ConfigError, load_settings
@@ -62,6 +63,12 @@ def main() -> int:
         asyncio.run(run_bot())
     except ConfigError as exc:
         print(exc, file=sys.stderr)
+        return 1
+    except TelegramUnauthorizedError:
+        print(
+            "Неверный BOT_TOKEN. Проверьте токен от @BotFather в .env",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

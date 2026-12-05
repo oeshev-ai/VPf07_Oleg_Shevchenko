@@ -77,9 +77,8 @@ def reset_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-async def send_chunks(message: Message, text: str) -> None:
-    """Отправить текст кусками, с fallback без parse_mode."""
-    chunks = split_message(text)
+async def send_chunks(message: Message, chunks: list[str]) -> None:
+    """Отправить готовые HTML-куски, с паузой 0.5 и fallback без parse_mode."""
     for index, chunk in enumerate(chunks):
         if index:
             await asyncio.sleep(CHUNK_PAUSE)
@@ -168,7 +167,7 @@ class BotHandlers:
                 return
         session = self.registry.get(message.chat.id)
         text = format_history(session.memory.load(), n)
-        await send_chunks(message, escape_html(text))
+        await send_chunks(message, split_message(escape_html(text)))
 
     async def cmd_files(self, message: Message) -> None:
         session = self.registry.get(message.chat.id)
@@ -183,7 +182,7 @@ class BotHandlers:
             await message.answer("Песочница пуста.")
             return
         lines = [f"{item['path']} — {item['size']} байт" for item in items]
-        await send_chunks(message, escape_html("\n".join(lines)))
+        await send_chunks(message, split_message(escape_html("\n".join(lines))))
 
     async def on_text(self, message: Message) -> None:
         chat_id = message.chat.id
@@ -214,9 +213,9 @@ class BotHandlers:
                 logger.exception("Ошибка прогона агента")
                 await message.answer(GENERIC_ERROR_TEXT)
                 return
-        html = md_to_telegram_html(answer) if answer else ""
-        if html:
-            await send_chunks(message, html)
+        if answer:
+            chunks = [md_to_telegram_html(c) for c in split_message(answer)]
+            await send_chunks(message, chunks)
         await send_qr_photos(message, photos)
 
     async def on_non_text(self, message: Message) -> None:

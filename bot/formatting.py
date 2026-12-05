@@ -35,11 +35,17 @@ def md_to_telegram_html(text: str) -> str:
 
     lines = text.split("\n")
     i = 0
+    in_fence = False
     while i < len(lines):
-        if "|" in lines[i]:
+        if _is_fence_marker(lines[i]):
+            in_fence = not in_fence
+            md_buf.append(lines[i])
+            i += 1
+            continue
+        if not in_fence and "|" in lines[i]:
             flush_md()
             table: list[str] = []
-            while i < len(lines) and "|" in lines[i]:
+            while i < len(lines) and "|" in lines[i] and not _is_fence_marker(lines[i]):
                 table.append(lines[i])
                 i += 1
             chunks.append("<pre>" + escape_html("\n".join(table)) + "</pre>")
@@ -48,6 +54,11 @@ def md_to_telegram_html(text: str) -> str:
         i += 1
     flush_md()
     return "\n".join(chunks).strip()
+
+
+def _is_fence_marker(line: str) -> bool:
+    stripped = line.lstrip()
+    return stripped.startswith("```")
 
 
 def _render_markdown(text: str) -> str:

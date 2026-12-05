@@ -8,7 +8,7 @@ from dataclasses import replace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramUnauthorizedError
 from aiogram.filters import CommandObject
 from aiogram.types import Message
 
@@ -279,7 +279,7 @@ def test_telegram_bad_request_fallback(monkeypatch):
     msg.answer = AsyncMock(side_effect=[err, None])
 
     async def _run() -> None:
-        await send_chunks(msg, "hello")
+        await send_chunks(msg, ["hello"])
 
     asyncio.run(_run())
     assert msg.answer.await_count == 2
@@ -411,3 +411,15 @@ def test_require_bot_token():
     with pytest.raises(ConfigError, match="BOT_TOKEN"):
         require_bot_token("")
     assert require_bot_token("123:abc") == "123:abc"
+
+
+def test_main_unauthorized_token(monkeypatch, capsys):
+    from bot.__main__ import main
+
+    def fake_run(coro):
+        coro.close()
+        raise TelegramUnauthorizedError(method=MagicMock(), message="Unauthorized")
+
+    monkeypatch.setattr("bot.__main__.asyncio.run", fake_run)
+    assert main() == 1
+    assert "BOT_TOKEN" in capsys.readouterr().err

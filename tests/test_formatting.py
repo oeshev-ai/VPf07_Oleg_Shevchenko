@@ -72,6 +72,22 @@ def test_split_reopens_fence():
     assert any(c.startswith("```") for c in chunks[1:])
 
 
+def test_long_fenced_chunks_have_balanced_pre():
+    body = "intro\n\n```python\n" + ("print(1)\n" * 800) + "```\n\nend"
+    md_chunks = split_message(body)
+    assert len(md_chunks) > 1
+    htmls = [md_to_telegram_html(c) for c in md_chunks]
+    for html in htmls:
+        assert html.count("<pre>") == html.count("</pre>")
+
+
+def test_pipe_inside_fence_stays_in_one_pre():
+    html = md_to_telegram_html("```\nx = a | b\n```")
+    assert html.count("<pre>") == 1
+    assert html.count("</pre>") == 1
+    assert "x = a | b" in html
+
+
 def test_split_all_chunks_within_limit():
     text = ("para\n\n" * 50) + "```\ncode\n```\n" + ("z" * 100)
     chunks = split_message(text, 40)
