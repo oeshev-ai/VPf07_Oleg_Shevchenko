@@ -7,12 +7,14 @@ from pathlib import Path
 import pytest
 
 from agent.config import Settings
+from agent.tools import configure
 
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     ws = tmp_path / "workspace"
     ws.mkdir()
+    configure(str(ws))
     return Settings(
         openai_api_key="sk-test",
         openai_base_url="https://example.test/v1",

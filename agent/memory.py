@@ -36,6 +36,31 @@ def default_messages(*, today: str | None = None) -> list[Message]:
     return [{"role": "system", "content": system_prompt(today=today)}]
 
 
+def format_history(messages: list[Message], n: int = 10) -> str:
+    """Краткий дамп последних сообщений для /history."""
+    relevant = [m for m in messages if m.get("role") != "system"]
+    slice_ = relevant[-n:]
+    parts: list[str] = []
+    for msg in slice_:
+        role = msg.get("role", "?")
+        if role == "tool":
+            content = str(msg.get("content", ""))[:120]
+            parts.append(f"[tool {msg.get('tool_call_id', '')}] {content}")
+            continue
+        if msg.get("tool_calls"):
+            names = []
+            for tc in msg["tool_calls"]:
+                fn = tc.get("function") if isinstance(tc, dict) else None
+                names.append((fn or {}).get("name", "?"))
+            parts.append(f"[assistant] tool_calls: {', '.join(names)}")
+            continue
+        content = str(msg.get("content") or "")
+        if len(content) > 240:
+            content = content[:237] + "..."
+        parts.append(f"[{role}] {content}")
+    return "\n".join(parts) if parts else "(история пуста)"
+
+
 class MemoryStore:
     """Load/save/trim истории в формате OpenAI chat messages."""
 

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Literal
 
 MAX_WRITE_BYTES = 1_048_576
 MAX_READ_BYTES = 256 * 1024
 
-_workspace: Path | None = None
+_workspace: ContextVar[Path | None] = ContextVar("workspace", default=None)
 
 SCHEMA_READ = {
     "type": "function",
@@ -64,17 +65,18 @@ SCHEMA_LIST = {
 
 
 def set_workspace(path: str | Path) -> None:
-    """Задать корень песочницы."""
-    global _workspace
-    _workspace = Path(path).resolve()
-    _workspace.mkdir(parents=True, exist_ok=True)
+    """Задать корень песочницы для текущего контекста."""
+    resolved = Path(path).resolve()
+    resolved.mkdir(parents=True, exist_ok=True)
+    _workspace.set(resolved)
 
 
 def get_workspace() -> Path:
-    """Корень песочницы."""
-    if _workspace is None:
+    """Корень песочницы текущего контекста."""
+    value = _workspace.get()
+    if value is None:
         raise RuntimeError("workspace не сконфигурирован")
-    return _workspace
+    return value
 
 
 def resolve_sandbox_path(path: str) -> Path | dict[str, str]:

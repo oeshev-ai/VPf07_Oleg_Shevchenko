@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from agent.tools import files
@@ -59,3 +60,29 @@ def test_list_files(tmp_path):
     assert "dir/b.txt" in paths
     sizes = {item["path"]: item["size"] for item in listed}
     assert sizes["a.txt"] == 2
+
+
+def test_contextvar_isolates_threads(tmp_path):
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    errors: list[str] = []
+    seen: dict[str, str] = {}
+
+    def worker(label: str, root: Path) -> None:
+        try:
+            files.set_workspace(root)
+            files.write_file("x.txt", label)
+            seen[label] = files.read_file("x.txt")["content"]
+        except Exception as exc:
+            errors.append(f"{label}: {exc}")
+
+    t1 = threading.Thread(target=worker, args=("one", dir_a))
+    t2 = threading.Thread(target=worker, args=("two", dir_b))
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    assert errors == []
+    assert seen == {"one": "one", "two": "two"}
+    assert (dir_a / "x.txt").read_text(encoding="utf-8") == "one"
+    assert (dir_b / "x.txt").read_text(encoding="utf-8") == "two"

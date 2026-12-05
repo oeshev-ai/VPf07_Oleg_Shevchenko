@@ -10,7 +10,7 @@ from typing import Any
 from agent.config import Settings
 from agent.llm import chat_with_retry
 from agent.memory import MemoryStore
-from agent.tools import TOOL_SCHEMAS, configure, dispatch
+from agent.tools import TOOL_SCHEMAS, dispatch
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +20,7 @@ FINAL_ANSWER_HINT = (
 )
 
 ToolCallHook = Callable[[str, str], None]
+ToolResultHook = Callable[[str, dict[str, Any]], None]
 
 
 class Agent:
@@ -29,9 +30,14 @@ class Agent:
         self.settings = settings
         self.memory = memory
         self.client = client
-        configure(settings.workspace_dir)
 
-    def run(self, user_input: str, *, on_tool_call: ToolCallHook | None = None) -> str:
+    def run(
+        self,
+        user_input: str,
+        *,
+        on_tool_call: ToolCallHook | None = None,
+        on_tool_result: ToolResultHook | None = None,
+    ) -> str:
         """Обработать реплику пользователя и вернуть финальный текст."""
         messages = self.memory.load()
         messages.append({"role": "user", "content": user_input})
@@ -54,6 +60,8 @@ class Agent:
                 if on_tool_call is not None:
                     on_tool_call(name, arguments)
                 result = dispatch(name, arguments)
+                if on_tool_result is not None:
+                    on_tool_result(name, result)
                 messages.append(
                     {
                         "role": "tool",
@@ -90,7 +98,10 @@ def _object_fields(obj: Any) -> dict[str, Any]:
                 continue
             if isinstance(value, classmethod | staticmethod | property):
                 continue
-            fields[key] = getattr(obj, key)
+            try:
+                fields[key] = getattr(obj, key)
+            except AttributeError:
+                continue
     instance = getattr(obj, "__dict__", None)
     if isinstance(instance, dict):
         fields.update({key: value for key, value in instance.items() if not key.startswith("_")})

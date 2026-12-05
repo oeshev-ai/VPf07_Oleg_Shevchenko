@@ -7,7 +7,7 @@ import json
 import logging
 import sys
 from collections.abc import Callable
-from typing import Any, TextIO
+from typing import TextIO
 
 from rich.console import Console
 from rich.markdown import Markdown
@@ -15,8 +15,8 @@ from rich.markdown import Markdown
 from agent.config import ConfigError, Settings, load_settings
 from agent.core import Agent
 from agent.llm import LLMAuthError, LLMError, create_client
-from agent.memory import MemoryStore
-from agent.tools import TOOL_SCHEMAS
+from agent.memory import MemoryStore, format_history
+from agent.tools import TOOL_SCHEMAS, configure
 
 logger = logging.getLogger(__name__)
 
@@ -39,31 +39,6 @@ def _tool_lines() -> list[str]:
         desc = fn.get("description", "")
         lines.append(f"- {name}: {desc}")
     return lines
-
-
-def format_history(messages: list[dict[str, Any]], n: int = 10) -> str:
-    """Краткий дамп последних сообщений для /history."""
-    relevant = [m for m in messages if m.get("role") != "system"]
-    slice_ = relevant[-n:]
-    parts: list[str] = []
-    for msg in slice_:
-        role = msg.get("role", "?")
-        if role == "tool":
-            content = str(msg.get("content", ""))[:120]
-            parts.append(f"[tool {msg.get('tool_call_id', '')}] {content}")
-            continue
-        if msg.get("tool_calls"):
-            names = []
-            for tc in msg["tool_calls"]:
-                fn = tc.get("function") if isinstance(tc, dict) else None
-                names.append((fn or {}).get("name", "?"))
-            parts.append(f"[assistant] tool_calls: {', '.join(names)}")
-            continue
-        content = str(msg.get("content") or "")
-        if len(content) > 240:
-            content = content[:237] + "..."
-        parts.append(f"[{role}] {content}")
-    return "\n".join(parts) if parts else "(история пуста)"
 
 
 def _confirm_reset(console: Console, stdin: TextIO) -> bool:
@@ -208,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
     try:
         settings = load_settings()
+        configure(settings.workspace_dir)
     except ConfigError as exc:
         console.print(str(exc), style="red")
         return 1

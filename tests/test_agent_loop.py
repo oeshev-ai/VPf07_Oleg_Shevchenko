@@ -28,8 +28,15 @@ def test_tool_then_final_text(settings, tmp_path):
     memory = MemoryStore(settings)
     agent = Agent(settings, memory, FakeClient(script))
     seen: list[tuple[str, str]] = []
-    text = agent.run("сохрани hello", on_tool_call=lambda n, a: seen.append((n, a)))
+    results: list[tuple[str, dict]] = []
+    text = agent.run(
+        "сохрани hello",
+        on_tool_call=lambda n, a: seen.append((n, a)),
+        on_tool_result=lambda n, r: results.append((n, r)),
+    )
     assert text == "Записал notes.txt"
+    assert results[0][0] == "write_file"
+    assert results[0][1]["path"] == "notes.txt"
     assert notes.read_text(encoding="utf-8") == "hello"
     assert seen[0][0] == "write_file"
     stored = memory.load()
