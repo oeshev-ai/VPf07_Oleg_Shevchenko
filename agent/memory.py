@@ -61,8 +61,11 @@ class MemoryStore:
             return default_messages()
         cleaned = [m for m in messages if isinstance(m, dict) and "role" in m]
         if not cleaned or cleaned[0].get("role") != "system":
-            return default_messages() + cleaned
-        return cleaned
+            cleaned = default_messages() + cleaned
+        system, rest = _system_and_rest(cleaned)
+        system[0] = {**system[0], "content": system_prompt()}
+        rest = _cut_at_user_boundary(rest)
+        return system + rest
 
     def save(self, messages: list[Message]) -> None:
         """Атомарно записать историю, усечённую до MAX_STORED_MESSAGES."""

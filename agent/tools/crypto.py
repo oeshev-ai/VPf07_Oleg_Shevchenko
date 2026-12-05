@@ -78,12 +78,16 @@ def get_crypto_price(coins: list[str], vs_currency: str = "usd") -> dict[str, An
         return {"error": "список coins пуст"}
     vs = (vs_currency or "usd").lower()
     ids: list[str] = []
+    resolved: list[tuple[str, str]] = []
     errors: dict[str, str] = {}
     for coin in coins:
-        coin_id, err = _resolve_coin_id(str(coin))
+        original = str(coin)
+        coin_id, err = _resolve_coin_id(original)
         if err or not coin_id:
-            errors[str(coin)] = err or "монета не найдена"
-        elif coin_id not in ids:
+            errors[original] = err or "монета не найдена"
+            continue
+        resolved.append((original, coin_id))
+        if coin_id not in ids:
             ids.append(coin_id)
     prices: dict[str, Any] = {}
     if ids:
@@ -101,10 +105,10 @@ def get_crypto_price(coins: list[str], vs_currency: str = "usd") -> dict[str, An
         if not isinstance(data, dict):
             return {"error": "некорректный ответ CoinGecko"}
         change_key = f"{vs}_24h_change"
-        for coin_id in ids:
+        for original, coin_id in resolved:
             entry = data.get(coin_id) or {}
             if vs not in entry:
-                errors[coin_id] = f"нет курса в {vs}"
+                errors[original] = f"нет курса в {vs}"
                 continue
             prices[coin_id] = {
                 "price": entry.get(vs),

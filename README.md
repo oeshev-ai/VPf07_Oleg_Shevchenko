@@ -56,6 +56,14 @@ OPENAI_BASE_URL=https://api.polza.ai/v1
 MODEL_NAME=имя-модели-провайдера
 ```
 
+### aitunnel.ru
+
+```env
+OPENAI_API_KEY=ваш-ключ-aitunnel
+OPENAI_BASE_URL=https://api.aitunnel.ru/v1
+MODEL_NAME=имя-модели-провайдера
+```
+
 Секреты хранятся только в `.env` и не попадают в git.
 
 ## Запуск

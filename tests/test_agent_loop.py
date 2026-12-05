@@ -58,9 +58,11 @@ def test_iteration_limit_forces_final(settings):
     text = agent.run("посчитай")
     assert text == "Итог: 2"
     stored = memory.load()
-    assert any("Лимит вызовов" in str(m.get("content")) for m in stored if m["role"] == "user")
+    assert not any("Лимит вызовов" in str(m.get("content")) for m in stored)
     calls = agent.client.chat.completions.calls
     assert calls[-1].get("tool_choice") == "none"
+    sent = calls[-1]["messages"]
+    assert any("Лимит вызовов" in str(m.get("content")) for m in sent)
 
 
 def test_message_to_dict_without_model_dump():
@@ -79,7 +81,9 @@ def test_message_to_dict_without_model_dump():
 
     dumped = _message_to_dict(_Msg())
     assert dumped["role"] == "assistant"
-    assert dumped["tool_calls"][0].id == "1"
+    assert dumped["tool_calls"][0]["id"] == "1"
+    assert dumped["tool_calls"][0]["function"]["name"] == "x"
+    assert dumped["tool_calls"][0]["function"]["arguments"] == "{}"
 
 
 def test_plain_answer_no_tools(settings):

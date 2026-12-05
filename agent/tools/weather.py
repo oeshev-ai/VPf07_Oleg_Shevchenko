@@ -76,7 +76,8 @@ def get_weather(city: str) -> dict[str, Any]:
         return {"error": str(exc)}
     current = forecast.get("current") or {}
     daily = forecast.get("daily") or {}
-    code = int(current.get("weather_code") or 0)
+    raw_code = current.get("weather_code")
+    description = "неизвестно" if raw_code is None else weather_code_description(int(raw_code))
     tmax = daily.get("temperature_2m_max") or [None]
     tmin = daily.get("temperature_2m_min") or [None]
     return {
@@ -86,7 +87,7 @@ def get_weather(city: str) -> dict[str, Any]:
         "feels_like_c": current.get("apparent_temperature"),
         "humidity_pct": current.get("relative_humidity_2m"),
         "wind_kmh": current.get("wind_speed_10m"),
-        "description": weather_code_description(code),
+        "description": description,
         "today_min_c": tmin[0] if tmin else None,
         "today_max_c": tmax[0] if tmax else None,
     }

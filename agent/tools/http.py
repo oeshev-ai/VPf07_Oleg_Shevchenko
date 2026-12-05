@@ -34,7 +34,8 @@ def get_json(url: str, *, params: dict[str, Any] | None = None) -> Any:
                 time.sleep(RETRY_PAUSE_SECONDS)
                 continue
             break
-        assert response is not None
+        if response is None:
+            raise ToolHttpError("пустой HTTP-ответ")
         if response.status_code == 429:
             raise ToolHttpError("превышен лимит запросов (429)")
         if response.status_code >= 400:

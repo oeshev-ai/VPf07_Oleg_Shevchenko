@@ -58,7 +58,7 @@ def dispatch(name: str, arguments: str) -> dict[str, Any]:
     except TypeError as exc:
         logger.warning("Некорректные аргументы %s: %s", name, exc)
         return {"error": f"некорректные аргументы: {exc}"}
-    except Exception as exc:  # noqa: BLE001 — контракт: ошибка уходит в dict
+    except Exception as exc:
         logger.warning("Ошибка инструмента %s: %s", name, exc)
         return {"error": str(exc)}
     if not isinstance(result, dict):

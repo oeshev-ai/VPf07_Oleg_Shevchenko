@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         agent, memory = build_agent(settings)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         console.print(f"Не удалось запустить агента: {exc}", style="red")
         return 1
     if args.question:

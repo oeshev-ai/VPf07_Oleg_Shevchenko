@@ -99,7 +99,8 @@ def read_file(path: str) -> dict[str, Any]:
         return resolved
     if not resolved.is_file():
         return {"error": f"файл не найден: {_rel_display(resolved)}"}
-    data = resolved.read_bytes()
+    with resolved.open("rb") as fh:
+        data = fh.read(MAX_READ_BYTES + 1)
     truncated = len(data) > MAX_READ_BYTES
     text = data[:MAX_READ_BYTES].decode("utf-8", errors="replace")
     result: dict[str, Any] = {"path": _rel_display(resolved), "content": text}
@@ -118,14 +119,16 @@ def write_file(path: str, content: str, mode: Literal["w", "a"] = "w") -> dict[s
     resolved = resolve_sandbox_path(path)
     if isinstance(resolved, dict):
         return resolved
+    existing = resolved.stat().st_size if mode == "a" and resolved.exists() else 0
+    if existing + len(payload) > MAX_WRITE_BYTES:
+        return {"error": "превышен лимит содержимого 1 МБ"}
     resolved.parent.mkdir(parents=True, exist_ok=True)
     if mode == "a":
         with resolved.open("a", encoding="utf-8") as fh:
             fh.write(content)
     else:
         resolved.write_text(content, encoding="utf-8")
-    size = resolved.stat().st_size
-    return {"path": _rel_display(resolved), "bytes_written": size if mode == "w" else len(payload)}
+    return {"path": _rel_display(resolved), "bytes_written": len(payload)}
 
 
 def list_files() -> dict[str, Any]:

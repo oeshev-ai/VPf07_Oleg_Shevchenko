@@ -107,6 +107,33 @@ def test_weather_code_mapping():
 
 
 @respx.mock
+def test_weather_missing_code_unknown():
+    respx.get(GEOCODE_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "results": [{"name": "Казань", "country": "Россия", "latitude": 1, "longitude": 2}]
+            },
+        )
+    )
+    respx.get(FORECAST_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "current": {
+                    "temperature_2m": 1.0,
+                    "apparent_temperature": 1.0,
+                    "relative_humidity_2m": 50,
+                    "wind_speed_10m": 3.0,
+                },
+                "daily": {"temperature_2m_max": [2.0], "temperature_2m_min": [0.0]},
+            },
+        )
+    )
+    assert get_weather("Казань")["description"] == "неизвестно"
+
+
+@respx.mock
 def test_crypto_symbol_mapping():
     respx.get(PRICE_URL).mock(
         return_value=httpx.Response(
@@ -226,6 +253,15 @@ def test_crypto_unknown_keeps_others():
     result = get_crypto_price(["btc", "unknowncoinxyz"])
     assert "bitcoin" in result["prices"]
     assert "unknowncoinxyz" in result["errors"]
+    assert "bitcoin" not in result["errors"]
+
+
+@respx.mock
+def test_crypto_missing_price_uses_original_symbol():
+    respx.get(PRICE_URL).mock(return_value=httpx.Response(200, json={"bitcoin": {"eur": 1.0}}))
+    result = get_crypto_price(["btc"], vs_currency="usd")
+    assert result["errors"]["btc"] == "нет курса в usd"
+    assert "bitcoin" not in result["errors"]
 
 
 def test_http_timeout(mocker):
@@ -255,6 +291,8 @@ def test_files_reject_bad_mode_and_size(tmp_path):
     assert "mode" in files_mod.write_file("x.txt", "a", mode="x")["error"]  # type: ignore[arg-type]
     huge = "a" * (files_mod.MAX_WRITE_BYTES + 1)
     assert "лимит" in files_mod.write_file("x.txt", huge)["error"]
+    files_mod.write_file("cap.txt", "a" * files_mod.MAX_WRITE_BYTES)
+    assert "лимит" in files_mod.write_file("cap.txt", "x", mode="a")["error"]
 
 
 @respx.mock

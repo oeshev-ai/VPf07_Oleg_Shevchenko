@@ -62,11 +62,13 @@ class Agent:
                     }
                 )
         else:
-            messages.append({"role": "user", "content": FINAL_ANSWER_HINT})
+            ephemeral = self.memory.messages_for_llm(messages) + [
+                {"role": "user", "content": FINAL_ANSWER_HINT}
+            ]
             resp = chat_with_retry(
                 self.client,
                 self.settings.model_name,
-                self.memory.messages_for_llm(messages),
+                ephemeral,
                 tools=TOOL_SCHEMAS,
                 tool_choice="none",
             )
@@ -78,22 +80,50 @@ class Agent:
         return content if isinstance(content, str) else ""
 
 
+def _object_fields(obj: Any) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for cls in type(obj).__mro__:
+        if cls is object:
+            break
+        for key, value in cls.__dict__.items():
+            if key.startswith("_") or callable(value):
+                continue
+            if isinstance(value, classmethod | staticmethod | property):
+                continue
+            fields[key] = getattr(obj, key)
+    instance = getattr(obj, "__dict__", None)
+    if isinstance(instance, dict):
+        fields.update({key: value for key, value in instance.items() if not key.startswith("_")})
+    return fields
+
+
+def _to_plain(obj: Any) -> Any:
+    """Рекурсивно привести объекты SDK (tool_calls и вложенности) к dict/list."""
+    if obj is None or isinstance(obj, str | int | float | bool):
+        return obj
+    if isinstance(obj, dict):
+        return {key: _to_plain(value) for key, value in obj.items()}
+    if isinstance(obj, list | tuple):
+        return [_to_plain(item) for item in obj]
+    if hasattr(obj, "model_dump"):
+        return _to_plain(obj.model_dump(exclude_none=True))
+    fields = _object_fields(obj)
+    if fields:
+        return {key: _to_plain(value) for key, value in fields.items()}
+    return obj
+
+
 def _message_to_dict(msg: Any) -> dict[str, Any]:
     if hasattr(msg, "model_dump"):
-        dumped = msg.model_dump(exclude_none=True)
-        dumped.setdefault("role", "assistant")
-        return dumped
+        dumped = _to_plain(msg.model_dump(exclude_none=True))
+        if isinstance(dumped, dict):
+            dumped.setdefault("role", "assistant")
+            return dumped
     data: dict[str, Any] = {"role": getattr(msg, "role", "assistant")}
     content = getattr(msg, "content", None)
     if content is not None:
         data["content"] = content
     tool_calls = getattr(msg, "tool_calls", None)
     if tool_calls:
-        dumped_calls = []
-        for tc in tool_calls:
-            if hasattr(tc, "model_dump"):
-                dumped_calls.append(tc.model_dump(exclude_none=True))
-            else:
-                dumped_calls.append(tc)
-        data["tool_calls"] = dumped_calls
+        data["tool_calls"] = _to_plain(tool_calls)
     return data

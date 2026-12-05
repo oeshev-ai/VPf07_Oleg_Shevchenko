@@ -7,7 +7,7 @@ from typing import Any
 
 import qrcode
 
-from agent.tools.files import resolve_sandbox_path
+from agent.tools.files import get_workspace, resolve_sandbox_path
 
 SCHEMA = {
     "type": "function",
@@ -43,8 +43,6 @@ def generate_qr(text: str, filename: str = "qr.png") -> dict[str, Any]:
     resolved.parent.mkdir(parents=True, exist_ok=True)
     img = qrcode.make(text)
     img.save(resolved)
-    from agent.tools.files import get_workspace
-
     display = resolved.relative_to(get_workspace()).as_posix()
     workspace_name = get_workspace().name
     return {"path": f"{workspace_name}/{display}", "data": text}

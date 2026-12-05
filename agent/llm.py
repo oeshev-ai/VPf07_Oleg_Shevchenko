@@ -33,7 +33,12 @@ class LLMError(RuntimeError):
 
 def create_client(settings: Settings) -> OpenAI:
     """OpenAI-совместимый клиент (OpenAI, Polza.ai и др.)."""
-    return OpenAI(api_key=settings.openai_api_key, base_url=settings.openai_base_url)
+    return OpenAI(
+        api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url,
+        timeout=30.0,
+        max_retries=0,
+    )
 
 
 def _is_retryable_status(status: int | None) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 from openai import APIStatusError, APITimeoutError, AuthenticationError
 
@@ -28,9 +29,12 @@ class _FakeClient:
         self.chat.completions = _FakeCompletions(side_effects)
 
 
-def _http_response(code: int):
-    request = type("Req", (), {"method": "POST", "url": "https://example.test/v1"})()
-    return type("Resp", (), {"status_code": code, "headers": {}, "request": request})()
+def _make_request() -> httpx.Request:
+    return httpx.Request("POST", "https://example.test/v1/chat/completions")
+
+
+def _http_response(code: int) -> httpx.Response:
+    return httpx.Response(code, request=_make_request())
 
 
 def _status_error(code: int) -> APIStatusError:
@@ -40,7 +44,7 @@ def _status_error(code: int) -> APIStatusError:
 def test_retry_on_timeout_then_ok(mocker):
     mocker.patch("agent.llm.time.sleep")
     ok = object()
-    client = _FakeClient([APITimeoutError("t"), ok])
+    client = _FakeClient([APITimeoutError(request=_make_request()), ok])
     assert chat_with_retry(client, "m", []) is ok
     assert client.chat.completions.calls == 2
 
@@ -86,3 +90,6 @@ def test_exhausted_retries(mocker):
 def test_create_client(settings):
     client = create_client(settings)
     assert client.api_key == "sk-test"
+    assert client.max_retries == 0
+    timeout = client.timeout
+    assert timeout == 30.0 or getattr(timeout, "connect", None) == 30.0 or float(timeout) == 30.0

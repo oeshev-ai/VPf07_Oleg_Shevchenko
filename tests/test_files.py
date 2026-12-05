@@ -14,7 +14,8 @@ def test_write_read_append(tmp_path):
     assert written["path"] == "notes.txt"
     assert written["bytes_written"] == 5
     assert files.read_file("notes.txt")["content"] == "hello"
-    files.write_file("notes.txt", "!", mode="a")
+    appended = files.write_file("notes.txt", "!", mode="a")
+    assert appended["bytes_written"] == 1
     assert files.read_file("notes.txt")["content"] == "hello!"
 
 

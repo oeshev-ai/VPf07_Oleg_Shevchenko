@@ -38,7 +38,7 @@ def web_search(query: str, max_results: int = 5) -> dict[str, Any]:
     try:
         with DDGS() as ddgs:
             raw_results = list(ddgs.text(query, max_results=limit))
-    except Exception as exc:  # noqa: BLE001 — контракт error-dict
+    except Exception as exc:
         return {"error": f"ошибка поиска: {exc}"}
     results: list[dict[str, str]] = []
     for item in raw_results:
